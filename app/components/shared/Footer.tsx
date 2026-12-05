@@ -169,7 +169,7 @@ export default function Footer() {
         {/* Bottom Copyright */}
         <div className="border-t border-[#51463A] mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#BBAE9F]">
           <p className="text-center sm:text-left">
-            © {new Date().getFullYear()} FixMate. All rights reserved.
+            ©2026 FixMate. All rights reserved.
           </p>
         </div>
       </div>
