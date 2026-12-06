@@ -1,9 +1,8 @@
 
-"use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+
 import Link from "next/link";
+import { Suspense } from "react";
 
 type Service = {
   _id: string;
@@ -16,14 +15,17 @@ type Service = {
   serviceMode: string;
   serviceArea: string;
   technicianName: string;
-  technicianEmail: string;
-  approvalStatus: string;
-  isAvailable: boolean;
   createdAt: string;
 };
 
+type SearchParams = {
+  search?: string;
+  category?: string;
+  serviceMode?: string;
+  sort?: string;
+};
+
 const categories = [
-  "All",
   "Smartphone",
   "Laptop & PC",
   "AC",
@@ -33,110 +35,88 @@ const categories = [
   "Electrical",
 ];
 
-// Suspense boundary for useSearchParams
-export default function ServicesPage() {
+const serviceModes = ["Home Visit", "Shop Drop-off"];
+
+const validSorts = ["newest", "price-low", "price-high"];
+
+// Outer page component
+export default function ServicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#FAF9F6]">
-          <span className="loading loading-spinner loading-lg text-[#98745B]"></span>
+        <div className="min-h-screen bg-[#FAF9F6] px-5 py-20 text-center">
+          <p className="text-[#77716B]">Loading services...</p>
         </div>
       }
     >
-      <ServicesContent />
+      <ServicesContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function ServicesContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+// All dynamic data access happens inside this component
+async function ServicesContent({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
 
-  const [services, setServices] = useState<Service[]>([]);
-  const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Read filters from URL
+  const search = params.search || "";
 
-  // Read the selected category from the URL
-  const categoryParam = searchParams.get("category") || "All";
+  const category = categories.includes(params.category || "")
+    ? params.category!
+    : "";
 
-  const selectedCategory = categories.includes(categoryParam)
-    ? categoryParam
-    : "All";
+  const serviceMode = serviceModes.includes(params.serviceMode || "")
+    ? params.serviceMode!
+    : "";
 
-  // Fetch services from backend
-  useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/services`
-        );
+  const sort = validSorts.includes(params.sort || "")
+    ? params.sort!
+    : "newest";
 
-        if (!response.ok) {
-          throw new Error("Failed to fetch services");
-        }
+  // Build backend query
+  const queryParams = new URLSearchParams();
 
-        const data = await response.json();
+  if (search) queryParams.set("search", search);
+  if (category) queryParams.set("category", category);
+  if (serviceMode) queryParams.set("serviceMode", serviceMode);
 
-        if (!Array.isArray(data)) {
-          throw new Error("Invalid services data received");
-        }
+  queryParams.set("sort", sort);
 
-        setServices(data);
-      } catch (err) {
-        console.error("Error fetching services:", err);
-        setError("Unable to load services. Please try again later.");
-      } finally {
-        setLoading(false);
-      }
-    };
+  let services: Service[] = [];
+  let error = "";
 
-    fetchServices();
-  }, []);
+  try {
+    const apiUrl =
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  // Search and category filtering
-  const filteredServices = useMemo(() => {
-    const searchTerm = search.trim().toLowerCase();
+    const response = await fetch(
+      `${apiUrl}/services?${queryParams.toString()}`,
+      { cache: "no-store" }
+    );
 
-    return services.filter((service) => {
-      const matchesCategory =
-        selectedCategory === "All" ||
-        service.category === selectedCategory;
-
-      const matchesSearch =
-        (service.title || "").toLowerCase().includes(searchTerm) ||
-        (service.category || "").toLowerCase().includes(searchTerm) ||
-        (service.description || "").toLowerCase().includes(searchTerm) ||
-        (service.serviceArea || "").toLowerCase().includes(searchTerm) ||
-        (service.technicianName || "").toLowerCase().includes(searchTerm);
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [services, selectedCategory, search]);
-
-  // Change category without losing other URL parameters
-  const handleCategoryChange = (category: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (category === "All") {
-      params.delete("category");
-    } else {
-      params.set("category", category);
+    if (!response.ok) {
+      throw new Error("Failed to fetch services");
     }
 
-    const queryString = params.toString();
+    const data = await response.json();
 
-    router.push(
-      queryString ? `/services?${queryString}` : "/services",
-      { scroll: false }
-    );
-  };
+    if (!Array.isArray(data)) {
+      throw new Error("Invalid services data");
+    }
 
-  // Clear search and category filters
-  const clearFilters = () => {
-    setSearch("");
-    router.push("/services", { scroll: false });
-  };
+    services = data;
+  } catch (err) {
+    console.error("Services fetch error:", err);
+    error = "Unable to load services. Please try again later.";
+  }
 
   return (
     <main className="min-h-screen bg-[#FAF9F6]">
@@ -151,111 +131,130 @@ function ServicesContent() {
         </h1>
 
         <p className="mx-auto mt-4 max-w-2xl text-[#77716B]">
-          From smartphones to home appliances, find trusted technicians
-          to take care of your repair and maintenance needs.
+          Find trusted technicians for your repair and maintenance needs.
         </p>
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-12">
-        {/* Search Bar */}
-        <div className="mx-auto mb-8 max-w-2xl">
-          <div className="flex items-center rounded-lg border border-[#EAE4DC] bg-white px-4 py-3 focus-within:border-[#98745B]">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="21"
-              height="21"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-[#98745B]"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
+        {/* Search and Filters */}
+        <form
+          action="/services"
+          method="GET"
+          className="mb-10 rounded-xl border border-[#EAE4DC] bg-white p-5"
+        >
+          <label className="mb-2 block text-sm font-semibold text-[#302820]">
+            Search services
+          </label>
 
-            <input
-              type="search"
-              placeholder="Search services, categories or locations..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="ml-3 w-full bg-transparent text-sm text-[#302820] outline-none placeholder:text-[#A49B91]"
-            />
+          <input
+            type="search"
+            name="search"
+            defaultValue={search}
+            placeholder="Search by service title or category..."
+            className="mb-5 w-full rounded-lg border border-[#EAE4DC] px-4 py-3 text-sm outline-none focus:border-[#98745B]"
+          />
 
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="ml-2 text-sm text-[#98745B] hover:text-[#302820]"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="mb-2 block text-sm font-semibold">
+                Category
+              </label>
+
+              <select
+                name="category"
+                defaultValue={category}
+                className="w-full rounded-lg border border-[#EAE4DC] bg-white px-4 py-3 text-sm"
               >
-                Clear
-              </button>
-            )}
+                <option value="">All Categories</option>
+
+                {categories.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold">
+                Service Mode
+              </label>
+
+              <select
+                name="serviceMode"
+                defaultValue={serviceMode}
+                className="w-full rounded-lg border border-[#EAE4DC] bg-white px-4 py-3 text-sm"
+              >
+                <option value="">All Service Modes</option>
+
+                {serviceModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {mode}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold">
+                Sort By
+              </label>
+
+              <select
+                name="sort"
+                defaultValue={sort}
+                className="w-full rounded-lg border border-[#EAE4DC] bg-white px-4 py-3 text-sm"
+              >
+                <option value="newest">Newest</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+              </select>
+            </div>
           </div>
-        </div>
 
-        {/* Category Filters */}
-        <div className="mb-10 flex flex-wrap justify-center gap-3">
-          {categories.map((category) => (
+          <div className="mt-5 flex flex-wrap gap-3">
             <button
-              key={category}
-              type="button"
-              onClick={() => handleCategoryChange(category)}
-              className={`rounded-full border px-5 py-2.5 text-sm transition-colors ${
-                selectedCategory === category
-                  ? "border-[#806047] bg-[#806047] text-white"
-                  : "border-[#EAE4DC] bg-white text-[#77716B] hover:border-[#98745B] hover:text-[#806047]"
-              }`}
+              type="submit"
+              className="rounded-lg bg-[#FFC928] px-6 py-3 font-semibold text-[#302820] hover:bg-[#F4AD18]"
             >
-              {category}
+              Apply Filters
             </button>
-          ))}
-        </div>
 
-        {/* Results Count */}
-        <div className="mb-6 flex items-center justify-between">
+            <Link
+              href="/services"
+              className="rounded-lg border border-[#EAE4DC] px-6 py-3 text-sm font-semibold hover:bg-[#F3EFE9]"
+            >
+              Clear Filters
+            </Link>
+          </div>
+        </form>
+
+        {/* Results Heading */}
+        <div className="mb-6">
           <h2 className="text-xl font-semibold text-[#302820]">
-            {selectedCategory === "All" ? "All Services" : selectedCategory}
+            {category || "All Services"}
           </h2>
 
-          <p className="text-sm text-[#77716B]">
-            {filteredServices.length} services found
+          <p className="mt-1 text-sm text-[#77716B]">
+            {services.length} services found
           </p>
         </div>
 
-        {/* Loading */}
-        {loading && (
-          <div className="flex justify-center py-20">
-            <span className="loading loading-spinner loading-lg text-[#98745B]"></span>
-          </div>
-        )}
-
         {/* Error */}
-        {!loading && error && (
-          <div className="py-16 text-center">
-            <p className="text-red-500">{error}</p>
-
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-4 rounded-lg bg-[#806047] px-5 py-2 text-white"
-            >
-              Try Again
-            </button>
+        {error && (
+          <div className="py-16 text-center text-red-500">
+            {error}
           </div>
         )}
 
         {/* Service Cards */}
-        {!loading && !error && filteredServices.length > 0 && (
+        {!error && services.length > 0 && (
           <div className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredServices.map((service) => (
+            {services.map((service) => (
               <div
                 key={service._id}
-                className="overflow-hidden rounded-xl border border-[#EAE4DC] bg-white transition-colors hover:border-[#98745B]"
+                className="overflow-hidden rounded-xl border border-[#EAE4DC] bg-white hover:border-[#98745B]"
               >
-                {/* Service Image */}
                 <div className="h-52 overflow-hidden bg-[#F3EFE9]">
                   <img
                     src={service.image}
@@ -264,7 +263,6 @@ function ServicesContent() {
                   />
                 </div>
 
-                {/* Card Content */}
                 <div className="p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <span className="rounded-full bg-[#EAE1D7] px-3 py-1 text-xs font-medium text-[#806047]">
@@ -280,30 +278,24 @@ function ServicesContent() {
                     {service.title}
                   </h3>
 
-                  <p className="mb-4 line-clamp-2 min-h-10 text-sm leading-6 text-[#77716B]">
+                  <p className="mb-4 line-clamp-2 min-h-10 text-sm text-[#77716B]">
                     {service.description}
                   </p>
 
                   <div className="space-y-2 border-t border-[#EAE4DC] pt-4 text-sm text-[#77716B]">
                     <p>
-                      <span className="font-medium text-[#302820]">
-                        Technician:
-                      </span>{" "}
+                      <strong className="text-[#302820]">Technician:</strong>{" "}
                       {service.technicianName}
                     </p>
 
                     <p>
-                      <span className="font-medium text-[#302820]">
-                        Service Area:
-                      </span>{" "}
-                      {service.serviceArea}
+                      <strong className="text-[#302820]">Duration:</strong>{" "}
+                      {service.estimatedDuration}
                     </p>
 
                     <p>
-                      <span className="font-medium text-[#302820]">
-                        Duration:
-                      </span>{" "}
-                      {service.estimatedDuration}
+                      <strong className="text-[#302820]">Area:</strong>{" "}
+                      {service.serviceArea}
                     </p>
                   </div>
 
@@ -320,7 +312,7 @@ function ServicesContent() {
 
                     <Link
                       href={`/services/${service._id}`}
-                      className="rounded-lg bg-[#806047] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#684A35]"
+                      className="rounded-lg bg-[#806047] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#684A35]"
                     >
                       View Details
                     </Link>
@@ -331,24 +323,23 @@ function ServicesContent() {
           </div>
         )}
 
-        {/* No Results */}
-        {!loading && !error && filteredServices.length === 0 && (
+        {/* Empty Results */}
+        {!error && services.length === 0 && (
           <div className="py-20 text-center">
             <h3 className="text-xl font-semibold text-[#302820]">
               No services found
             </h3>
 
             <p className="mt-2 text-sm text-[#77716B]">
-              Try another search term or select a different category.
+              Try changing your search or filters.
             </p>
 
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-5 rounded-lg bg-[#806047] px-5 py-2.5 text-sm text-white"
+            <Link
+              href="/services"
+              className="mt-5 inline-block rounded-lg bg-[#FFC928] px-5 py-3 font-semibold"
             >
               Clear Filters
-            </button>
+            </Link>
           </div>
         )}
       </section>
