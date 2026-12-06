@@ -10,7 +10,7 @@ import {
   FaMobileAlt,
   FaLaptop,
   FaSnowflake,
-  FaRegLightbulb,
+
   FaTv,
   FaTint,
   FaBolt,
@@ -147,11 +147,11 @@ export default function HomePage() {
                 <img
                   src="https://images.unsplash.com/photo-1581092921461-eab62e97a780?auto=format&fit=crop&w=1200&q=85"
                   alt="Technician repairing electronic equipment"
-                  className="w-full h-[320px] sm:h-105 object-cover"
+                  className="w-full h-80 sm:h-105 object-cover"
                 />
               </div>
 
-              <div className="absolute -bottom-5 -left-3 sm:left-0 bg-white rounded-xl p-4 border border-[#E9DDCC] max-w-[230px]">
+              <div className="absolute -bottom-5 -left-3 sm:left-0 bg-white rounded-xl p-4 border border-[#E9DDCC] max-w-57.5">
                 <p className="text-sm font-bold text-[#302820]">
                   Repairs made simpler
                 </p>
