@@ -179,7 +179,7 @@ export default function ManageUsersPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
+          <table className="w-full min-w-212.5 text-left">
             <thead className="bg-[#FFF8EC] text-xs uppercase tracking-wide text-[#77716B]">
               <tr>
                 <th className="px-5 py-4 font-semibold">User</th>

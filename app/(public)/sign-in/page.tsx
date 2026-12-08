@@ -1,5 +1,11 @@
 
+
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   FaWrench,
   FaGoogle,
@@ -7,8 +13,54 @@ import {
   FaLock,
   FaArrowRight,
 } from "react-icons/fa6";
+import { authClient } from "@/lib/auth-client";
 
 export default function SignInPage() {
+  const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    try {
+      setLoading(true);
+
+      const { data, error: signInError } =
+        await authClient.signIn.email({
+          email,
+          password,
+        });
+
+      if (signInError) {
+        toast.error(
+          signInError.message || "Invalid email or password"
+        );
+        return;
+      }
+
+      toast.success("Signed in successfully!");
+
+      const accountType = data?.user?.accountType;
+
+      router.push(
+        accountType === "technician"
+          ? "/dashboard/technician"
+          : "/dashboard/user"
+      );
+
+      router.refresh();
+
+    } catch (err) {
+      console.error("Sign-in error:", err);
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <main className="min-h-[80vh] bg-[#FFF8EC] flex items-center justify-center px-5 py-16">
       <div className="w-full max-w-5xl grid md:grid-cols-2 bg-white rounded-3xl border border-[#E9DDCC] overflow-hidden">
@@ -55,17 +107,21 @@ export default function SignInPage() {
             </p>
           </div>
 
-          <form className="space-y-5">
+          <form onSubmit={handleSignIn} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold text-[#302820] mb-2">
                 Email address
               </label>
+
               <div className="flex items-center gap-3 border border-[#E9DDCC] rounded-xl px-4 bg-[#FFFDF9] focus-within:border-[#D6A51E]">
                 <FaEnvelope className="text-[#8B7968]" />
+
                 <input
                   type="email"
                   placeholder="you@example.com"
                   className="w-full py-3 bg-transparent outline-none text-[#302820]"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
@@ -75,12 +131,16 @@ export default function SignInPage() {
               <label className="block text-sm font-semibold text-[#302820] mb-2">
                 Password
               </label>
+
               <div className="flex items-center gap-3 border border-[#E9DDCC] rounded-xl px-4 bg-[#FFFDF9] focus-within:border-[#D6A51E]">
                 <FaLock className="text-[#8B7968]" />
+
                 <input
                   type="password"
                   placeholder="Enter your password"
                   className="w-full py-3 bg-transparent outline-none text-[#302820]"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
                 />
               </div>
@@ -93,10 +153,12 @@ export default function SignInPage() {
             </div>
 
             <button
-              type="button"
-              className="btn w-full bg-[#FFC928] text-[#302820] border-none rounded-xl font-bold shadow-none hover:bg-[#F4AD18] hover:shadow-none"
+              type="submit"
+              disabled={loading}
+              className="btn w-full bg-[#FFC928] text-[#302820] border-none rounded-xl font-bold shadow-none hover:bg-[#F4AD18] hover:shadow-none disabled:opacity-60"
             >
-              Sign In <FaArrowRight />
+              {loading ? "Signing in..." : "Sign In"}
+              {!loading && <FaArrowRight />}
             </button>
           </form>
 
@@ -108,6 +170,7 @@ export default function SignInPage() {
 
           <button
             type="button"
+            disabled
             className="btn w-full bg-white text-[#302820] border border-[#E9DDCC] rounded-xl shadow-none hover:bg-[#FFF8EC] hover:shadow-none"
           >
             <FaGoogle /> Continue with Google
@@ -127,3 +190,4 @@ export default function SignInPage() {
     </main>
   );
 }
+

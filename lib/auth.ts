@@ -6,15 +6,23 @@ import { mongodbAdapter } from "@better-auth/mongo-adapter";
 const client = new MongoClient(process.env.MONGODB_URI as string);
 const db = client.db("FixMate");
 export const auth = betterAuth({
-  database: mongodbAdapter(db, {
-    client,
-    
-  }
-), 
- emailAndPassword: { 
-    enabled: true, 
+  database: mongodbAdapter(db, { client }),
+
+  emailAndPassword: {
+    enabled: true,
   },
-  plugins: [
-    admin()
-  ] 
+
+  user: {
+    modelName: "users",
+    additionalFields: {
+      accountType: {
+        type: "string",
+        required: true,
+        defaultValue: "customer",
+        input: true,
+      },
+    },
+  },
+
+  plugins: [admin()],
 });

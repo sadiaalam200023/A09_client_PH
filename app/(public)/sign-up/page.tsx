@@ -1,5 +1,12 @@
 
+
+
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
 import {
   FaWrench,
   FaGoogle,
@@ -8,13 +15,74 @@ import {
   FaUser,
   FaArrowRight,
 } from "react-icons/fa6";
+import { toast } from "react-toastify";
+import { authClient } from "@/lib/auth-client";
+
+type AccountType = "customer" | "technician";
 
 export default function SignUpPage() {
+  const router = useRouter();
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [accountType, setAccountType] =
+    useState<AccountType>("customer");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSignUp = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+
+    if (password.length < 6) {
+      setError("Password must contain at least 6 characters.");
+      return;
+    }
+
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+      setError(
+        "Password must contain at least one uppercase and one lowercase letter."
+      );
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const { error: signUpError } =
+        await authClient.signUp.email({
+          name,
+          email,
+          password,
+          accountType,
+        });
+
+      if (signUpError) {
+  toast.error(signUpError.message || "Failed to create account");
+  return;
+}
+
+toast.success("Account created successfully!");
+router.push(
+  accountType === "technician"
+    ? "/dashboard/technician"
+    : "/dashboard/user"
+);
+
+      router.refresh();
+    } catch (err) {
+      console.error("Sign-up error:", err);
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <main className="min-h-[80vh] bg-[#FFF8EC] flex items-center justify-center px-5 py-16">
       <div className="w-full max-w-5xl grid md:grid-cols-2 bg-white rounded-3xl border border-[#E9DDCC] overflow-hidden">
 
-        {/* Left information panel */}
         <div className="bg-[#FFC928] p-8 sm:p-12 flex flex-col justify-between">
           <Link href="/" className="flex items-center gap-2">
             <span className="bg-[#302820] text-[#FFC928] p-2 rounded-xl">
@@ -45,7 +113,6 @@ export default function SignUpPage() {
           </p>
         </div>
 
-        {/* Sign-up form */}
         <div className="p-8 sm:p-12 flex flex-col justify-center">
           <div className="mb-7">
             <h2 className="text-3xl font-bold text-[#302820]">
@@ -56,7 +123,7 @@ export default function SignUpPage() {
             </p>
           </div>
 
-          <form className="space-y-4">
+          <form onSubmit={handleSignUp} className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-[#302820] mb-2">
                 Full name
@@ -66,6 +133,8 @@ export default function SignUpPage() {
                 <input
                   type="text"
                   placeholder="Your full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="w-full py-3 bg-transparent outline-none text-[#302820]"
                   required
                 />
@@ -81,6 +150,8 @@ export default function SignUpPage() {
                 <input
                   type="email"
                   placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   className="w-full py-3 bg-transparent outline-none text-[#302820]"
                   required
                 />
@@ -96,10 +167,15 @@ export default function SignUpPage() {
                 <input
                   type="password"
                   placeholder="Create a password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="w-full py-3 bg-transparent outline-none text-[#302820]"
                   required
                 />
               </div>
+              <p className="mt-1 text-xs text-[#8B7968]">
+                At least 6 characters, including uppercase and lowercase letters.
+              </p>
             </div>
 
             <div>
@@ -107,7 +183,10 @@ export default function SignUpPage() {
                 Account type
               </label>
               <select
-                defaultValue="customer"
+                value={accountType}
+                onChange={(e) =>
+                  setAccountType(e.target.value as AccountType)
+                }
                 className="select w-full bg-[#FFFDF9] border-[#E9DDCC] rounded-xl text-[#302820] focus:outline-none focus:border-[#D6A51E]"
               >
                 <option value="customer">Customer</option>
@@ -115,11 +194,19 @@ export default function SignUpPage() {
               </select>
             </div>
 
+            {error && (
+              <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg">
+                {error}
+              </p>
+            )}
+
             <button
-              type="button"
-              className="btn w-full bg-[#FFC928] text-[#302820] border-none rounded-xl font-bold shadow-none hover:bg-[#F4AD18] hover:shadow-none mt-2"
+              type="submit"
+              disabled={loading}
+              className="btn w-full bg-[#FFC928] text-[#302820] border-none rounded-xl font-bold shadow-none hover:bg-[#F4AD18] hover:shadow-none mt-2 disabled:opacity-60"
             >
-              Create Account <FaArrowRight />
+              {loading ? "Creating account..." : "Create Account"}
+              {!loading && <FaArrowRight />}
             </button>
           </form>
 
@@ -131,9 +218,10 @@ export default function SignUpPage() {
 
           <button
             type="button"
-            className="btn w-full bg-white text-[#302820] border border-[#E9DDCC] rounded-xl shadow-none hover:bg-[#FFF8EC] hover:shadow-none"
+            disabled
+            className="btn w-full bg-white text-[#302820] border border-[#E9DDCC] rounded-xl shadow-none opacity-60 cursor-not-allowed"
           >
-            <FaGoogle /> Sign up with Google
+            <FaGoogle /> Google sign-up (coming soon)
           </button>
 
           <p className="text-center text-sm text-[#8B7968] mt-7">
@@ -150,3 +238,4 @@ export default function SignUpPage() {
     </main>
   );
 }
+
