@@ -29,7 +29,7 @@ export default function DashboardSidebar() {
   // Navigation links for each role
   const navigation: Record<string, DashboardLink[]> = {
     admin: [
-      { label: "Overview", href: "/dashboard" },
+      { label: "Overview", href: "/dashboard/admin" },
       { label: "Manage Users", href: "/dashboard/admin/users" },
       { label: "Manage Services", href: "/dashboard/admin/services" },
       { label: "All Bookings", href: "/dashboard/admin/bookings" },
@@ -38,16 +38,16 @@ export default function DashboardSidebar() {
     ],
 
     technician: [
-      { label: "Overview", href: "/dashboard" },
-      { label: "My Services", href: "/dashboard/services" },
-      { label: "Add Service", href: "/dashboard/services/add" },
+      { label: "Overview", href: "/dashboard/technician" },
+      { label: "My Services", href: "/dashboard/my-services" },
+      { label: "Add Service", href: "/dashboard/technician/add-service" },
       { label: "Service Requests", href: "/dashboard/requests" },
       { label: "My Earnings", href: "/dashboard/earnings" },
       { label: "My Profile", href: "/dashboard/profile" },
     ],
 
     customer: [
-      { label: "Overview", href: "/dashboard" },
+      { label: "Overview", href: "/dashboard/user" },
       { label: " All Services", href: "/services" },
       { label: "My Bookings", href: "/dashboard/bookings" },
       { label: "Payment History", href: "/dashboard/payments" },

@@ -45,11 +45,17 @@ export default function SignInPage() {
 
       const accountType = data?.user?.accountType;
 
-      router.push(
-        accountType === "technician"
-          ? "/dashboard/technician"
-          : "/dashboard/user"
-      );
+      const userRole = data?.user?.role;
+
+
+const dashboardLink =
+  userRole === "admin"
+    ? "/dashboard/admin"
+    : accountType === "technician"
+      ? "/dashboard/technician"
+      : "/dashboard/user";
+
+router.push(dashboardLink);
 
       router.refresh();
 
