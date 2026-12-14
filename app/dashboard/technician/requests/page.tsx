@@ -475,7 +475,7 @@ export default function TechnicianRequestsPage() {
               {/* DESKTOP TABLE */}
               <div className="hidden lg:block">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1200px] text-left">
+                  <table className="w-full min-w-300 text-left">
                     <thead className="bg-[#FAF1E3] text-sm text-[#806047]">
                       <tr>
                         <th className="p-4">Customer</th>

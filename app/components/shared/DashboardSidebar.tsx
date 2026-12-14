@@ -42,7 +42,7 @@ export default function DashboardSidebar() {
     customer: [
       { label: "Overview", href: "/dashboard/user" },
       { label: "All Services", href: "/services" },
-      { label: "My Bookings", href: "/dashboard/bookings" },
+      { label: "My Bookings", href: "/dashboard/user/bookings" },
       { label: "Payment History", href: "/dashboard/payments" },
       { label: "My Profile", href: "/dashboard/profile" },
     ],

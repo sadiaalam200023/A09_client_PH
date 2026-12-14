@@ -433,7 +433,7 @@ export default function MyServicesPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
+            <table className="w-full min-w-225 text-left">
               <thead className="bg-[#FFF8EC] text-sm text-[#806047]">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Service</th>
