@@ -47,7 +47,7 @@ export default function BookingPage() {
 
   const customerName = session?.user?.name || "";
   const customerEmail = session?.user?.email || "";
-
+  const accountType = session?.user?.accountType;
   // Fetch service information
   useEffect(() => {
     const fetchService = async () => {
@@ -142,26 +142,54 @@ export default function BookingPage() {
     );
   }
 
-  if (!customerEmail) {
-    return (
-      <main className="min-h-screen bg-[#FFF8EC] flex items-center justify-center px-5">
-        <div className="bg-white border border-[#E9DDCC] rounded-2xl p-8 max-w-md text-center">
-          <h2 className="text-2xl font-bold text-[#302820]">
-            Sign in required
-          </h2>
-          <p className="text-[#77716B] mt-3">
-            Please sign in before booking a service.
-          </p>
-          <Link
-            href="/sign-in"
-            className="inline-block mt-6 bg-[#FFC928] text-[#302820] font-bold px-6 py-3 rounded-lg"
-          >
-            Sign In
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  // Require sign-in
+if (!customerEmail) {
+  return (
+    <main className="min-h-screen bg-[#FFF8EC] flex items-center justify-center px-5">
+      <div className="bg-white border border-[#E9DDCC] rounded-2xl p-8 max-w-md text-center">
+        <h2 className="text-2xl font-bold text-[#302820]">
+          Sign in required
+        </h2>
+
+        <p className="text-[#77716B] mt-3">
+          Please sign in before booking a service.
+        </p>
+
+        <Link
+          href="/sign-in"
+          className="inline-block mt-6 bg-[#FFC928] text-[#302820] font-bold px-6 py-3 rounded-lg"
+        >
+          Sign In
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+// Only customers can book
+if (accountType !== "customer") {
+  return (
+    <main className="min-h-screen bg-[#FFF8EC] flex items-center justify-center px-5">
+      <div className="bg-white border border-[#E9DDCC] rounded-2xl p-8 max-w-md text-center">
+        <h2 className="text-2xl font-bold text-[#302820]">
+          Booking Not Available
+        </h2>
+
+        <p className="text-[#77716B] mt-3">
+          Technician accounts cannot book repair services.
+          Please use a customer account to make a booking.
+        </p>
+
+        <Link
+          href="/services"
+          className="inline-block mt-6 bg-[#FFC928] text-[#302820] font-bold px-6 py-3 rounded-lg"
+        >
+          Browse Services
+        </Link>
+      </div>
+    </main>
+  );
+}
 
   if (error || !service) {
     return (

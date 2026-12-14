@@ -1,9 +1,9 @@
 
+
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
 
 type DashboardLink = {
   label: string;
@@ -12,21 +12,14 @@ type DashboardLink = {
 
 export default function DashboardSidebar() {
   const pathname = usePathname();
-  const { data: session } = authClient.useSession();
 
-  const user = session?.user as
-    | { role?: string }
-    | undefined;
+  // Temporary role detection
+  const role = pathname.startsWith("/dashboard/admin")
+    ? "admin"
+    : pathname.startsWith("/dashboard/technician")
+    ? "technician"
+    : "customer";
 
-    //temp
-    const role = pathname.startsWith("/dashboard/admin")
-  ? "admin"
-  : pathname.startsWith("/dashboard/technician")
-  ? "technician"
-  : "customer";
-  //const role = user?.role || "customer";
-
-  // Navigation links for each role
   const navigation: Record<string, DashboardLink[]> = {
     admin: [
       { label: "Overview", href: "/dashboard/admin" },
@@ -39,16 +32,16 @@ export default function DashboardSidebar() {
 
     technician: [
       { label: "Overview", href: "/dashboard/technician" },
-      { label: "My Services", href: "/dashboard/my-services" },
+      { label: "My Services", href: "/dashboard/technician/my-services" },
       { label: "Add Service", href: "/dashboard/technician/add-service" },
-      { label: "Service Requests", href: "/dashboard/requests" },
+      { label: "Service Requests", href: "/dashboard/technician/requests" },
       { label: "My Earnings", href: "/dashboard/earnings" },
       { label: "My Profile", href: "/dashboard/profile" },
     ],
 
     customer: [
       { label: "Overview", href: "/dashboard/user" },
-      { label: " All Services", href: "/services" },
+      { label: "All Services", href: "/services" },
       { label: "My Bookings", href: "/dashboard/bookings" },
       { label: "Payment History", href: "/dashboard/payments" },
       { label: "My Profile", href: "/dashboard/profile" },
@@ -65,15 +58,14 @@ export default function DashboardSidebar() {
     return `block whitespace-nowrap rounded-lg px-4 py-3 text-sm font-medium transition ${
       isActive
         ? "bg-[#FFC928] text-[#302820]"
-        : "hover:bg-[#EAD5BC] text-[#302820]"
+        : "text-[#302820] hover:bg-[#EAD5BC]"
     }`;
   };
 
   return (
     <>
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 shrink-0 flex-col bg-[#F3E6D4] border-r border-[#E9DDCC] p-5">
-
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col border-r border-[#E9DDCC] bg-[#F3E6D4] p-5">
         <div className="mb-6">
           <h2 className="text-lg font-bold">
             {role === "admin"
@@ -83,7 +75,7 @@ export default function DashboardSidebar() {
               : "Customer Panel"}
           </h2>
 
-          <p className="text-xs text-[#8B7968] mt-1">
+          <p className="mt-1 text-xs text-[#8B7968]">
             Manage your FixMate account
           </p>
         </div>
@@ -99,20 +91,11 @@ export default function DashboardSidebar() {
             </Link>
           ))}
         </nav>
-
-        <div className="mt-auto pt-6">
-          <Link
-            href="/sign-in"
-            className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-[#EAD5BC] transition"
-          >
-            Logout
-          </Link>
-        </div>
       </aside>
 
-      {/* Mobile Navigation */}
-      <div className="md:hidden w-full bg-[#F3E6D4] border-b border-[#E9DDCC] px-3 py-3">
-        <div className="flex gap-2 overflow-x-auto">
+      {/* Mobile and Tablet Navigation */}
+      <div className="w-full border-b border-[#E9DDCC] bg-[#F3E6D4] px-3 py-3 lg:hidden">
+        <nav className="flex gap-2 overflow-x-auto">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -122,7 +105,7 @@ export default function DashboardSidebar() {
               {link.label}
             </Link>
           ))}
-        </div>
+        </nav>
       </div>
     </>
   );

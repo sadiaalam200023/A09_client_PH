@@ -6,7 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { toast } from "react-toastify";
-import { FaArrowLeft } from "react-icons/fa";
+import {
+  FaArrowLeft,
+  FaImage,
+  FaCheckCircle,
+  FaExclamationCircle,
+} from "react-icons/fa";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -37,6 +42,7 @@ export default function AddServicePage() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -49,10 +55,16 @@ export default function AddServicePage() {
       ...previous,
       [name]: value,
     }));
+
+    if (name === "image") {
+      setImageError(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (submitting) return;
 
     if (!user?.email) {
       toast.error("Please sign in first.");
@@ -88,7 +100,9 @@ export default function AddServicePage() {
         throw new Error(result.message || "Failed to add service.");
       }
 
-      toast.success("Service submitted! It is waiting for admin approval.");
+      toast.success(
+        "Service submitted! It is waiting for admin approval."
+      );
 
       router.push("/dashboard/technician");
       router.refresh();
@@ -106,62 +120,95 @@ export default function AddServicePage() {
   };
 
   if (isPending) {
-    return <div className="p-8 text-center">Loading...</div>;
+    return (
+      <div className="p-8 text-center text-[#806047]">
+        <span className="loading loading-spinner loading-md text-warning"></span>
+        <p className="mt-2">Loading...</p>
+      </div>
+    );
   }
 
   if (!user) {
-    return <div className="p-8 text-center">Please sign in first.</div>;
+    return (
+      <div className="p-8 text-center text-[#302820]">
+        Please sign in first.
+      </div>
+    );
   }
 
+  const inputClass =
+    "input input-bordered w-full bg-white border-[#E9DDCC] rounded-lg text-[#302820] focus:outline-none focus:border-[#FFC928] focus:ring-1 focus:ring-[#FFC928]";
+
+  const selectClass =
+    "select select-bordered w-full bg-white border-[#E9DDCC] rounded-lg text-[#302820] focus:outline-none focus:border-[#FFC928] focus:ring-1 focus:ring-[#FFC928]";
+
+  const labelClass =
+    "block text-sm font-semibold text-[#302820] mb-2";
+
   return (
-    <div className="min-h-screen bg-[#FFF8EC] p-5 md:p-8">
+    <div className="min-h-screen bg-[#FFF8EC] p-4 sm:p-5 md:p-8">
       <div className="max-w-3xl mx-auto">
+
+        {/* Back button */}
         <Link
           href="/dashboard/technician"
-          className="inline-flex items-center gap-2 text-[#806047] hover:text-[#302820] mb-6"
+          className="inline-flex items-center gap-2 text-[#806047] hover:text-[#302820] mb-6 transition-colors"
         >
           <FaArrowLeft />
           Back to Dashboard
         </Link>
 
-        <div className="bg-white border border-[#E9DDCC] rounded-xl p-6 md:p-8">
+        <div className="bg-white border border-[#E9DDCC] rounded-xl p-5 sm:p-6 md:p-8">
+
+          {/* Heading */}
           <h1 className="text-2xl md:text-3xl font-bold text-[#302820]">
             Add a New Service
           </h1>
 
-          <p className="text-[#806047] mt-2 mb-7">
+          <p className="text-sm sm:text-base text-[#806047] mt-2 mb-7">
             Provide the details of the repair service you want to offer.
             Your service will be reviewed by an admin before publication.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-5">
+
+            {/* Service title */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Service Title
               </label>
+
               <input
                 type="text"
                 name="title"
                 value={formData.title}
                 onChange={handleChange}
                 placeholder="e.g. Smartphone Screen Replacement"
+                maxLength={80}
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                className={inputClass}
               />
+
+              <p className="text-xs text-[#806047] text-right mt-1">
+                {formData.title.length}/80 characters
+              </p>
             </div>
 
+            {/* Category */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Category
               </label>
+
               <select
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 bg-white outline-none focus:border-[#FFC928]"
+                className={selectClass}
               >
                 <option value="">Select a category</option>
+
                 {categories.map((category) => (
                   <option key={category} value={category}>
                     {category}
@@ -170,26 +217,36 @@ export default function AddServicePage() {
               </select>
             </div>
 
+            {/* Description */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Description
               </label>
+
               <textarea
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
                 placeholder="Describe the repair service..."
                 rows={4}
+                maxLength={1000}
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                className="textarea textarea-bordered w-full bg-white border-[#E9DDCC] rounded-lg text-[#302820] focus:outline-none focus:border-[#FFC928] focus:ring-1 focus:ring-[#FFC928] resize-y"
               />
+
+              <p className="text-xs text-[#806047] text-right mt-1">
+                {formData.description.length}/1000 characters
+              </p>
             </div>
 
+            {/* Price and duration */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
               <div>
-                <label className="block text-sm font-semibold text-[#302820] mb-2">
+                <label className={labelClass}>
                   Base Price
                 </label>
+
                 <input
                   type="number"
                   name="basePrice"
@@ -199,14 +256,19 @@ export default function AddServicePage() {
                   min="0.01"
                   step="0.01"
                   required
-                  className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                  className={inputClass}
                 />
+
+                <p className="text-xs text-[#806047] mt-1">
+                  Enter the price in BDT.
+                </p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-[#302820] mb-2">
+                <label className={labelClass}>
                   Estimated Duration
                 </label>
+
                 <input
                   type="text"
                   name="estimatedDuration"
@@ -214,32 +276,48 @@ export default function AddServicePage() {
                   onChange={handleChange}
                   placeholder="e.g. 1-2 hours"
                   required
-                  className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                  className={inputClass}
                 />
               </div>
             </div>
 
+            {/* Service mode */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Service Mode
               </label>
+
               <select
                 name="serviceMode"
                 value={formData.serviceMode}
                 onChange={handleChange}
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 bg-white outline-none focus:border-[#FFC928]"
+                className={selectClass}
               >
                 <option value="">Select service mode</option>
                 <option value="Home Visit">Home Visit</option>
                 <option value="Shop Drop-off">Shop Drop-off</option>
               </select>
+
+              {formData.serviceMode && (
+                <div className="mt-3 p-3 bg-[#FFF8EC] border border-[#E9DDCC] rounded-lg flex gap-2 items-start">
+                  <FaCheckCircle className="text-[#806047] mt-1 shrink-0" />
+
+                  <p className="text-sm text-[#806047]">
+                    {formData.serviceMode === "Home Visit"
+                      ? "You will visit the customer's location to provide the repair service."
+                      : "Customers will bring their devices or appliances to your shop for repair."}
+                  </p>
+                </div>
+              )}
             </div>
 
+            {/* Service area */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Service Area
               </label>
+
               <input
                 type="text"
                 name="serviceArea"
@@ -247,14 +325,20 @@ export default function AddServicePage() {
                 onChange={handleChange}
                 placeholder="e.g. Dhanmondi, Dhaka"
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                className={inputClass}
               />
+
+              <p className="text-xs text-[#806047] mt-1">
+                Mention the area where you provide your service.
+              </p>
             </div>
 
+            {/* Image URL */}
             <div>
-              <label className="block text-sm font-semibold text-[#302820] mb-2">
+              <label className={labelClass}>
                 Service Image URL
               </label>
+
               <input
                 type="url"
                 name="image"
@@ -262,48 +346,85 @@ export default function AddServicePage() {
                 onChange={handleChange}
                 placeholder="Paste your ImgBB direct image link"
                 required
-                className="w-full border border-[#E9DDCC] rounded-lg px-4 py-3 outline-none focus:border-[#FFC928]"
+                className={inputClass}
               />
+
               <p className="text-xs text-[#806047] mt-2">
                 Copy the Direct link from your ImgBB account and paste it here.
               </p>
 
-              {formData.image && (
-                <div className="mt-4">
-                  <p className="text-sm font-medium text-[#806047] mb-2">
-                    Image Preview
-                  </p>
-                  <img
-                    src={formData.image}
-                    alt="Service preview"
-                    className="w-full max-h-56 object-cover rounded-lg border border-[#E9DDCC]"
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                  />
+              {/* Interactive image preview */}
+              <div className="mt-4">
+
+                <p className="text-sm font-medium text-[#806047] mb-2">
+                  Image Preview
+                </p>
+
+                <div className="border border-[#E9DDCC] rounded-lg overflow-hidden bg-[#FFF8EC] min-h-40 flex items-center justify-center">
+
+                  {formData.image && !imageError ? (
+                    <img
+                      src={formData.image}
+                      alt="Service preview"
+                      className="w-full max-h-56 object-cover"
+                      onError={() => setImageError(true)}
+                    />
+                  ) : (
+                    <div className="text-center p-6">
+                      {imageError ? (
+                        <>
+                          <FaExclamationCircle className="text-2xl text-red-400 mx-auto mb-2" />
+                          <p className="text-sm text-[#806047]">
+                            Unable to load image. Please check your URL.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <FaImage className="text-3xl text-[#C5B49E] mx-auto mb-2" />
+                          <p className="text-sm text-[#806047]">
+                            Your service image will appear here.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                 </div>
-              )}
+              </div>
             </div>
 
+            {/* Technician information */}
             <div className="bg-[#FFF8EC] border border-[#E9DDCC] rounded-lg p-4">
+
               <p className="text-sm font-semibold text-[#302820]">
                 Technician Information
               </p>
-              <p className="text-sm text-[#806047] mt-2">
+
+              <p className="text-sm text-[#806047] mt-2 `wrap-break-words`">
                 Name: {user.name}
               </p>
-              <p className="text-sm text-[#806047] mt-1">
+
+              <p className="text-sm text-[#806047] mt-1 break-all">
                 Email: {user.email}
               </p>
             </div>
 
+            {/* Submit */}
             <button
               type="submit"
               disabled={submitting}
-              className="w-full bg-[#FFC928] text-[#302820] font-bold py-3 rounded-lg hover:bg-[#f0b900] transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="btn w-full min-h-12 h-auto bg-[#FFC928] text-[#302820] border-none rounded-lg font-bold text-base hover:bg-[#f0b900] transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {submitting ? "Submitting..." : "Submit Service"}
+              {submitting ? (
+                <>
+                  <span className="loading loading-spinner loading-sm"></span>
+                  Submitting...
+                </>
+              ) : (
+                "Submit Service"
+              )}
             </button>
+
           </form>
         </div>
       </div>

@@ -10,7 +10,7 @@ import {
   FaCheckCircle,
   FaClipboardList,
   FaPlus,
-  FaArrowRight,
+  
 } from "react-icons/fa";
 
 type DashboardStats = {
