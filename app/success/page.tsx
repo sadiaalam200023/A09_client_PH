@@ -48,7 +48,7 @@ export default async function SuccessPage({
           </p>
 
           <a
-            href="/dashboard/bookings"
+            href="/dashboard/user/bookings"
             className="btn mt-6 border-none bg-[#FFC928] text-[#302820] hover:bg-[#f0b900]"
           >
             View My Bookings
