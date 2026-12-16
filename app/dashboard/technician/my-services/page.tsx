@@ -19,7 +19,7 @@ import {
 import Link from "next/link";
 
 const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL;
 
 const categories = [
   "Smartphone",

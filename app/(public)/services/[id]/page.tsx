@@ -37,7 +37,7 @@ export default async function ServiceDetailsPage({ params }: Props) {
 
   try {
     const apiUrl =
-      process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      process.env.NEXT_PUBLIC_API_URL;
 
     const response = await fetch(`${apiUrl}/services/${id}`, {
       cache: "no-store",

@@ -1,12 +1,13 @@
-import { NextResponse } from "next/server";
-import { headers } from "next/headers";
+import { NextResponse, connection } from "next/server";
 import { auth, db } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(request: Request) {
+  // Prevent build-time prerendering of this request-specific API.
+  await connection();
+
   try {
-    // Verify logged-in admin.
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: request.headers,
     });
 
     if (!session || session.user.role !== "admin") {
@@ -16,7 +17,6 @@ export async function GET() {
       );
     }
 
-    // Also verify the application role in FixMate users collection.
     const adminUser = await db.collection("users").findOne({
       email: session.user.email.toLowerCase(),
       role: "admin",
@@ -29,7 +29,6 @@ export async function GET() {
       );
     }
 
-    // Fetch every booking.
     const bookings = await db
       .collection("bookings")
       .find({})
