@@ -1,292 +1,502 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { authClient } from "@/lib/auth-client";
+import {
+  FiDollarSign,
+  FiCreditCard,
+  FiCalendar,
+  FiHash,
+  FiUser,
+  FiTool,
+  FiCheckCircle,
+  FiFileText,
+  FiShield,
+} from "react-icons/fi";
 
-type PaymentStatus = "Succeeded" | "Pending" | "Failed" | "Refunded";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL;
 
-type Payment = {
-  id: string;
-  customer: string;
-  technician: string;
-  service: string;
+type Transaction = {
+  _id: string;
+  bookingId: string;
+  serviceTitle: string;
+  customerName: string;
+  customerEmail: string;
+  technicianName: string;
+  technicianEmail: string;
   amount: number;
   currency: string;
-  stripePaymentIntentId: string;
-  paymentDate: string;
-  status: PaymentStatus;
+  transactionId: string;
+  stripeSessionId: string;
+  paymentStatus: string;
+  paidAt: string;
 };
 
-const initialPayments: Payment[] = [
-  {
-    id: "PAY-1001",
-    customer: "Nusrat Jahan",
-    technician: "Rahim Ahmed",
-    service: "iPhone Screen Replacement",
-    amount: 85,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1001",
-    paymentDate: "Dec 05, 2026",
-    status: "Succeeded",
-  },
-  {
-    id: "PAY-1002",
-    customer: "Arif Hossain",
-    technician: "Nabil Hossain",
-    service: "Samsung Galaxy Display Replacement",
-    amount: 95,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1002",
-    paymentDate: "Dec 04, 2026",
-    status: "Succeeded",
-  },
-  {
-    id: "PAY-1003",
-    customer: "Mahin Chowdhury",
-    technician: "Rafiq Hasan",
-    service: "Smart TV Software Repair",
-    amount: 35,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1003",
-    paymentDate: "Dec 04, 2026",
-    status: "Refunded",
-  },
-  {
-    id: "PAY-1004",
-    customer: "Farhana Islam",
-    technician: "Shahidul Islam",
-    service: "Air Conditioner Installation",
-    amount: 75,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1004",
-    paymentDate: "Dec 06, 2026",
-    status: "Pending",
-  },
-  {
-    id: "PAY-1005",
-    customer: "Sadia Rahman",
-    technician: "Hasib Rahman",
-    service: "Mobile Phone Battery Replacement",
-    amount: 35,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1005",
-    paymentDate: "Dec 03, 2026",
-    status: "Succeeded",
-  },
-  {
-    id: "PAY-1006",
-    customer: "Tanvir Hasan",
-    technician: "Sakib Ahmed",
-    service: "Laptop Keyboard Replacement",
-    amount: 45,
-    currency: "USD",
-    stripePaymentIntentId: "pi_sample_1006",
-    paymentDate: "Dec 06, 2026",
-    status: "Failed",
-  },
-];
-
-const paymentStatusStyles: Record<PaymentStatus, string> = {
-  Succeeded: "bg-green-100 text-green-700",
-  Pending: "bg-amber-100 text-amber-700",
-  Failed: "bg-red-100 text-red-700",
-  Refunded: "bg-purple-100 text-purple-700",
+type TransactionsResponse = {
+  payments: Transaction[];
+  totalRevenue: number;
+  totalTransactions: number;
 };
 
-export default function TransactionsPage() {
-  const [payments] = useState<Payment[]>(initialPayments);
-  const [statusFilter, setStatusFilter] = useState("all");
+function formatAmount(amount: number, currency = "usd") {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+  }).format(Number(amount || 0));
+}
 
-  // Revenue includes successful payments only.
-  const totalRevenue = payments
-    .filter((payment) => payment.status === "Succeeded")
-    .reduce((total, payment) => total + payment.amount, 0);
+function formatDate(date: string) {
+  if (!date) return "N/A";
 
-  const successfulCount = payments.filter(
-    (payment) => payment.status === "Succeeded"
-  ).length;
+  const parsedDate = new Date(date);
 
-  const refundedCount = payments.filter(
-    (payment) => payment.status === "Refunded"
-  ).length;
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "N/A";
+  }
 
-  const filteredPayments = payments.filter(
-    (payment) =>
-      statusFilter === "all" || payment.status === statusFilter
-  );
+  return parsedDate.toLocaleDateString("en-BD", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export default function AdminTransactionsPage() {
+  const { data: session, isPending } = authClient.useSession();
+
+  const user = session?.user;
+
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [totalRevenue, setTotalRevenue] = useState(0);
+  const [totalTransactions, setTotalTransactions] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (isPending || !user?.email || user.role !== "admin") {
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchTransactions = async () => {
+      try {
+        setError("");
+
+        const response = await fetch(
+          `${API_URL}/admin/transactions`,
+          {
+            cache: "no-store",
+          }
+        );
+
+        const data = (await response.json()) as
+          | TransactionsResponse
+          | { message?: string };
+
+        if (!response.ok) {
+          throw new Error(
+            "message" in data
+              ? data.message || "Failed to fetch transactions."
+              : "Failed to fetch transactions."
+          );
+        }
+
+        const result = data as TransactionsResponse;
+
+        if (!cancelled) {
+          setTransactions(result.payments || []);
+          setTotalRevenue(result.totalRevenue || 0);
+          setTotalTransactions(result.totalTransactions || 0);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Something went wrong."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchTransactions();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPending, user?.email, user?.role]);
+
+  // Authentication loading
+  if (isPending) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <span className="loading loading-spinner loading-lg text-[#98745B]" />
+      </div>
+    );
+  }
+
+  // Guest access
+  if (!user?.email) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
+        <FiShield className="mb-4 text-5xl text-[#98745B]" />
+
+        <h2 className="text-xl font-bold text-[#302820]">
+          Please Sign In
+        </h2>
+
+        <p className="mt-2 text-sm text-[#806047]">
+          Sign in to access admin transactions.
+        </p>
+
+        <Link
+          href="/sign-in"
+          className="btn mt-5 border-none bg-[#FFC928] text-[#302820]"
+        >
+          Sign In
+        </Link>
+      </div>
+    );
+  }
+
+  // Admin-only page
+  if (user.role !== "admin") {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
+        <FiShield className="mb-4 text-5xl text-red-500" />
+
+        <h2 className="text-xl font-bold text-[#302820]">
+          Access Denied
+        </h2>
+
+        <p className="mt-2 text-sm text-[#806047]">
+          You do not have permission to view this page.
+        </p>
+
+        <Link
+          href="/"
+          className="btn mt-5 border-none bg-[#FFC928] text-[#302820]"
+        >
+          Back to Home
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-7">
-      {/* Page heading */}
+    <div className="space-y-6">
+      {/* Page Heading */}
       <div>
-        <p className="text-sm font-medium text-[#98745B]">
-          Admin Dashboard / Transactions
-        </p>
-        <h1 className="mt-2 text-2xl font-bold text-[#302820] sm:text-3xl">
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-[#98745B]">
+          <FiCreditCard />
+          Financial Management
+        </div>
+
+        <h1 className="text-2xl font-bold text-[#302820] md:text-3xl">
           Transactions
         </h1>
-        <p className="mt-2 text-sm text-[#77716B]">
-          Monitor customer payments processed through Stripe.
+
+        <p className="mt-2 text-sm text-[#806047]">
+          Monitor customer payments and platform revenue.
         </p>
       </div>
 
-      {/* Revenue summary */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#EAE4DC] bg-white p-5 sm:col-span-2">
-          <div className="flex items-center justify-between gap-3">
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {/* Total Revenue */}
+        <div className="rounded-xl border border-[#E9DDCC] bg-white p-5">
+          <div className="flex items-start justify-between">
             <div>
-              <p className="text-sm text-[#77716B]">
+              <p className="text-sm font-medium text-[#806047]">
                 Total Revenue
               </p>
-              <h2 className="mt-2 text-3xl font-bold text-[#302820]">
-                ${totalRevenue.toFixed(2)}
+
+              <h2 className="mt-3 text-3xl font-bold text-[#302820]">
+                {loading ? "..." : formatAmount(totalRevenue)}
               </h2>
-              <p className="mt-2 text-xs text-[#77716B]">
-                From successful payments only
+
+              <p className="mt-2 text-xs text-[#98745B]">
+                From successful payments
               </p>
             </div>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF0C2] text-[#806047]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1.8}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 6v12m4-9.5c0-1.4-1.8-2.5-4-2.5s-4 1.1-4 2.5 1.8 2.5 4 2.5 4 1.1 4 2.5-1.8 2.5-4 2.5-4-1.1-4-2.5"
-                />
-              </svg>
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF3CC]">
+              <FiDollarSign className="text-2xl text-[#806047]" />
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#EAE4DC] bg-white p-5">
-          <p className="text-sm text-[#77716B]">
-            Successful Payments
-          </p>
-          <h2 className="mt-2 text-3xl font-bold text-green-600">
-            {successfulCount}
-          </h2>
-          <p className="mt-2 text-xs text-[#77716B]">
-            {refundedCount} refunded payment(s)
-          </p>
+        {/* Total Transactions */}
+        <div className="rounded-xl border border-[#E9DDCC] bg-white p-5">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-sm font-medium text-[#806047]">
+                Total Transactions
+              </p>
+
+              <h2 className="mt-3 text-3xl font-bold text-[#302820]">
+                {loading ? "..." : totalTransactions}
+              </h2>
+
+              <p className="mt-2 text-xs text-[#98745B]">
+                Payment records in the database
+              </p>
+            </div>
+
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF3CC]">
+              <FiCreditCard className="text-2xl text-[#806047]" />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Payment records */}
-      <div className="overflow-hidden rounded-xl border border-[#EAE4DC] bg-white">
-        <div className="flex flex-col gap-4 border-b border-[#EAE4DC] p-5 sm:flex-row sm:items-center sm:justify-between">
+      {/* Transactions Table */}
+      <div className="overflow-hidden rounded-xl border border-[#E9DDCC] bg-white">
+        <div className="flex flex-col gap-2 border-b border-[#E9DDCC] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-[#302820]">
-              Payment Records
+            <h2 className="font-bold text-[#302820]">
+              All Transactions
             </h2>
-            <p className="mt-1 text-sm text-[#77716B]">
-              Payments recorded from the Stripe checkout process.
+
+            <p className="mt-1 text-xs text-[#806047]">
+              Complete payment records from all customers.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <label
-              htmlFor="payment-status"
-              className="whitespace-nowrap text-sm text-[#77716B]"
-            >
-              Filter status:
-            </label>
-            <select
-              id="payment-status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-[#EAE4DC] bg-[#FFFCF7] px-3 py-2.5 text-sm text-[#302820] outline-none focus:border-[#98745B]"
-            >
-              <option value="all">All Payments</option>
-              <option value="Succeeded">Succeeded</option>
-              <option value="Pending">Pending</option>
-              <option value="Failed">Failed</option>
-              <option value="Refunded">Refunded</option>
-            </select>
+          <div className="flex w-fit items-center gap-2 rounded-full bg-[#FFF3CC] px-3 py-1.5 text-xs font-semibold text-[#806047]">
+            <FiFileText />
+            All Payment Records
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-287.5 text-left">
-            <thead className="bg-[#FFF8EC] text-xs uppercase tracking-wide text-[#77716B]">
-              <tr>
-                <th className="px-5 py-4 font-semibold">Payment</th>
-                <th className="px-5 py-4 font-semibold">Customer</th>
-                <th className="px-5 py-4 font-semibold">Technician</th>
-                <th className="px-5 py-4 font-semibold">Service</th>
-                <th className="px-5 py-4 font-semibold">Amount</th>
-                <th className="px-5 py-4 font-semibold">Stripe Payment ID</th>
-                <th className="px-5 py-4 font-semibold">Payment Date</th>
-                <th className="px-5 py-4 font-semibold">Status</th>
-              </tr>
-            </thead>
+        {/* Loading */}
+        {loading && (
+          <div className="flex min-h-64 items-center justify-center">
+            <span className="loading loading-spinner loading-lg text-[#98745B]" />
+          </div>
+        )}
 
-            <tbody className="divide-y divide-[#F0EBE4]">
-              {filteredPayments.map((payment) => (
-                <tr key={payment.id} className="hover:bg-[#FFFCF7]">
-                  <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-[#302820]">
-                    {payment.id}
-                  </td>
+        {/* Error */}
+        {!loading && error && (
+          <div className="p-8 text-center">
+            <p className="font-medium text-red-600">{error}</p>
 
-                  <td className="whitespace-nowrap px-5 py-4 text-sm text-[#302820]">
-                    {payment.customer}
-                  </td>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn mt-4 border-none bg-[#FFC928] text-[#302820]"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
 
-                  <td className="whitespace-nowrap px-5 py-4 text-sm text-[#302820]">
-                    {payment.technician}
-                  </td>
+        {/* Empty State */}
+        {!loading && !error && transactions.length === 0 && (
+          <div className="flex min-h-72 flex-col items-center justify-center px-5 py-12 text-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#FFF3CC]">
+              <FiCreditCard className="text-3xl text-[#98745B]" />
+            </div>
 
-                  <td className="px-5 py-4 text-sm text-[#302820]">
-                    {payment.service}
-                  </td>
+            <h3 className="text-lg font-bold text-[#302820]">
+              No Transactions Yet
+            </h3>
 
-                  <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-[#302820]">
-                    ${payment.amount.toFixed(2)}
-                  </td>
+            <p className="mt-2 max-w-sm text-sm text-[#806047]">
+              Customer payments will appear here after successful
+              transactions.
+            </p>
+          </div>
+        )}
 
-                  <td className="px-5 py-4">
-                    <span className="whitespace-nowrap font-mono text-xs text-[#77716B]">
-                      {payment.stripePaymentIntentId}
-                    </span>
-                  </td>
+        {/* Desktop Table */}
+        {!loading && !error && transactions.length > 0 && (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="table w-full">
+                <thead>
+                  <tr className="bg-[#FFF8EC] text-xs uppercase text-[#806047]">
+                    <th className="py-4">Customer</th>
+                    <th>Technician</th>
+                    <th>Service</th>
+                    <th>Amount</th>
+                    <th>Transaction ID</th>
+                    <th>Payment Date</th>
+                  </tr>
+                </thead>
 
-                  <td className="whitespace-nowrap px-5 py-4 text-sm text-[#77716B]">
-                    {payment.paymentDate}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span
-                      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${paymentStatusStyles[payment.status]}`}
+                <tbody>
+                  {transactions.map((transaction) => (
+                    <tr
+                      key={transaction._id}
+                      className="border-b border-[#F1E9DF] text-sm text-[#302820] hover:bg-[#FFFCF6]"
                     >
-                      {payment.status}
+                      {/* Customer */}
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF3CC]">
+                            <FiUser className="text-[#806047]" />
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="font-semibold">
+                              {transaction.customerName}
+                            </p>
+
+                            <p className="max-w-36 truncate text-xs text-[#98745B]">
+                              {transaction.customerEmail}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Technician */}
+                      <td>
+                        <div className="flex items-center gap-2">
+                          <FiTool className="shrink-0 text-[#98745B]" />
+
+                          <div className="min-w-0">
+                            <p className="font-medium">
+                              {transaction.technicianName}
+                            </p>
+
+                            <p className="max-w-36 truncate text-xs text-[#98745B]">
+                              {transaction.technicianEmail}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Service */}
+                      <td className="max-w-40 font-semibold">
+                        {transaction.serviceTitle}
+                      </td>
+
+                      {/* Amount */}
+                      <td className="whitespace-nowrap font-bold">
+                        {formatAmount(
+                          transaction.amount,
+                          transaction.currency
+                        )}
+                      </td>
+
+                      {/* Transaction ID */}
+                      <td className="max-w-40">
+                        <div className="flex items-start gap-2">
+                          <FiHash className="mt-0.5 shrink-0 text-[#98745B]" />
+
+                          <span className="break-all text-xs text-[#806047]">
+                            {transaction.transactionId}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Payment Date */}
+                      <td>
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          <FiCalendar className="text-[#98745B]" />
+
+                          {formatDate(transaction.paidAt)}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="space-y-3 p-4 md:hidden">
+              {transactions.map((transaction) => (
+                <div
+                  key={transaction._id}
+                  className="rounded-xl border border-[#E9DDCC] bg-[#FFFCF6] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-[#302820]">
+                        {transaction.serviceTitle}
+                      </h3>
+
+                      <p className="mt-1 text-lg font-bold text-[#302820]">
+                        {formatAmount(
+                          transaction.amount,
+                          transaction.currency
+                        )}
+                      </p>
+                    </div>
+
+                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
+                      <FiCheckCircle />
+                      Paid
                     </span>
-                  </td>
-                </tr>
+                  </div>
+
+                  <div className="my-4 space-y-3 border-y border-[#E9DDCC] py-3 text-xs text-[#806047]">
+                    <div className="flex items-start gap-2">
+                      <FiUser className="mt-0.5 shrink-0" />
+
+                      <div className="min-w-0">
+                        <p className="font-medium">Customer</p>
+
+                        <p className="mt-1 text-[#302820]">
+                          {transaction.customerName}
+                        </p>
+
+                        <p className="break-all">
+                          {transaction.customerEmail}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <FiTool className="mt-0.5 shrink-0" />
+
+                      <div className="min-w-0">
+                        <p className="font-medium">Technician</p>
+
+                        <p className="mt-1 text-[#302820]">
+                          {transaction.technicianName}
+                        </p>
+
+                        <p className="break-all">
+                          {transaction.technicianEmail}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <FiHash className="mt-0.5 shrink-0" />
+
+                      <div className="min-w-0">
+                        <p className="font-medium">Transaction ID</p>
+
+                        <p className="mt-1 break-all text-[#302820]">
+                          {transaction.transactionId}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <FiCalendar className="shrink-0" />
+
+                      {formatDate(transaction.paidAt)}
+                    </div>
+                  </div>
+                </div>
               ))}
-
-              {filteredPayments.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="px-5 py-12 text-center text-sm text-[#77716B]"
-                  >
-                    No payment records found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="border-t border-[#EAE4DC] px-5 py-4 text-sm text-[#77716B]">
-          Showing {filteredPayments.length} of {payments.length} payments
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import { admin } from "better-auth/plugins";
 
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 const client = new MongoClient(process.env.MONGODB_URI as string);
-const db = client.db("FixMate");
+export const db = client.db("FixMate");
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),
 

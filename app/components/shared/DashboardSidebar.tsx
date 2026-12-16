@@ -35,7 +35,7 @@ export default function DashboardSidebar() {
       { label: "My Services", href: "/dashboard/technician/my-services" },
       { label: "Add Service", href: "/dashboard/technician/add-service" },
       { label: "Service Requests", href: "/dashboard/technician/requests" },
-      { label: "My Earnings", href: "/dashboard/earnings" },
+      { label: "My Earnings", href: "/dashboard/technician/earnings" },
       { label: "My Profile", href: "/dashboard/profile" },
     ],
 
@@ -43,7 +43,7 @@ export default function DashboardSidebar() {
       { label: "Overview", href: "/dashboard/user" },
       { label: "All Services", href: "/services" },
       { label: "My Bookings", href: "/dashboard/user/bookings" },
-      { label: "Payment History", href: "/dashboard/payments" },
+      { label: "Payment History", href: "/dashboard/user/payment" },
       { label: "My Profile", href: "/dashboard/profile" },
     ],
   };
